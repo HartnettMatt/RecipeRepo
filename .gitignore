@@ -1,0 +1,11 @@
+# Shopping list state saved by the CookCLI web server
+.shopping-list
+.shopping-checked
+
+# Each person's own pantry; keep it out of the shared collection
+config/pantry.conf
+
+# Temporary and operating-system files
+*.tmp
+.DS_Store
+Thumbs.db
