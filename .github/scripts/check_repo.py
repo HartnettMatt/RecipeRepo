@@ -182,14 +182,16 @@ def case_clashes(base: str, paths: list[str]) -> list[Problem]:
         parent = next(iter(names)).rpartition("/")[0]
         if parent and fold(parent) in clashing:
             continue  # the folder above already clashes; report that once
-        new = any(name not in base_prefixes for name in names)
+        # Blame the names this pull request adds; a clash already on main is
+        # a warning on every name in it.
+        added = [name for name in names if name not in base_prefixes]
         listed = ", ".join(f'"{printable(n)}"' for n in names)
-        for name in names:
+        for name in added or names:
             problems.append(Problem(
                 name,
                 f"names differ only by letter case: {listed}. Windows and Mac computers "
                 "treat these as the same file; rename one",
-                new,
+                bool(added),
             ))
     return problems
 
