@@ -1,0 +1,61 @@
+name: Validate recipes
+
+# Runs on every pull request to main, with no path filter: validate-recipes is
+# a required check, and a required check that never starts blocks merging.
+# `pull_request` (not `pull_request_target`) runs without secrets and with the
+# read-only token below, so changes proposed from forks are safe to check.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-recipes-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # CookCLI 0.44.0, pinned by digest as well as tag so the image cannot change underneath us.
+  COOKCLI_IMAGE: ghcr.io/cooklang/cookcli:0.44.0@sha256:67b8a4142efc5f75c9752d2484e1d01365042b026d388fefc008348d32886783
+
+jobs:
+  validate-recipes:
+    name: validate-recipes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # GitHub checks out a test merge of the pull request into main.
+      # Its first parent (HEAD^1) is main, so `git diff HEAD^1 HEAD` is
+      # exactly what the pull request changes. Depth 2 fetches that parent.
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Confirm this is GitHub's test merge
+        run: |
+          parents=$(git rev-list --parents -n 1 HEAD | wc -w)
+          if [ "$parents" -ne 3 ]; then
+            echo "::error::Expected the pull request's test merge commit (two parents)."
+            exit 1
+          fi
+
+      - name: Check file names, types and sizes
+        run: python3 .github/scripts/check_repo.py files --base HEAD^1
+
+      - name: Download CookCLI 0.44.0
+        if: ${{ !cancelled() }}
+        run: docker pull --quiet "$COOKCLI_IMAGE"
+
+      # The image's entry point insists on a writable /recipes owned by its
+      # own user, so call `cook` directly and mount the checkout read-only.
+      - name: Check recipes with cook doctor validate
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 .github/scripts/check_repo.py recipes --base HEAD^1
+          --cook "docker run --rm --network none --read-only --tmpfs /tmp
+          --user $(id -u):$(id -g) --entrypoint cook
+          --volume $GITHUB_WORKSPACE:/recipes:ro --workdir /recipes
+          $COOKCLI_IMAGE"

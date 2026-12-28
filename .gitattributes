@@ -1,0 +1,18 @@
+# Recipes, menus and config always use LF line endings, on every computer.
+*.cook text eol=lf
+*.menu text eol=lf
+*.conf text eol=lf
+
+# Pictures are binary: never change line endings or show text diffs.
+*.jpg  binary
+*.jpeg binary
+*.png  binary
+*.webp binary
+*.gif  binary
+*.avif binary
+*.JPG  binary
+*.JPEG binary
+*.PNG  binary
+*.WEBP binary
+*.GIF  binary
+*.AVIF binary
